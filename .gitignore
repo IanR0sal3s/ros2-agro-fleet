@@ -1,0 +1,31 @@
+# ROS 2 / colcon build artifacts
+build/
+install/
+log/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+
+# Training runs, datasets, heavy models & rosbags
+runs/
+datasets/
+plantdoc4yolov8/
+bags/
+*.bag
+*.db3
+*.mcap
+*.pt
+*.onnx
+*.engine
+*.7z
+*.zip
+
+# IDE / OS
+.vscode/
+.idea/
+*.swp
+.DS_Store
