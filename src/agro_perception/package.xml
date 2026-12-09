@@ -3,7 +3,7 @@
 <package format="3">
   <name>agro_perception</name>
   <version>0.1.0</version>
-  <description>Composable C++ node for YOLOv8 ONNX pest detection using ONNX Runtime.</description>
+  <description>Generic composable C++ node for YOLOv8 ONNX field detection (diseases and weeds) using ONNX Runtime.</description>
   <maintainer email="ianmorais60@gmail.com">Ian Rosales</maintainer>
   <license>MIT</license>
 

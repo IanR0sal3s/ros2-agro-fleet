@@ -1,5 +1,5 @@
-#ifndef AGRO_PERCEPTION__PEST_DETECTOR_NODE_HPP_
-#define AGRO_PERCEPTION__PEST_DETECTOR_NODE_HPP_
+#ifndef AGRO_PERCEPTION__YOLO_DETECTOR_NODE_HPP_
+#define AGRO_PERCEPTION__YOLO_DETECTOR_NODE_HPP_
 
 #include <memory>
 #include <mutex>
@@ -10,7 +10,7 @@
 #include <onnxruntime_cxx_api.h>
 #include <opencv2/core.hpp>
 
-#include "agro_interfaces/msg/pest_alert.hpp"
+#include "agro_interfaces/msg/field_alert.hpp"
 #include "geometry_msgs/msg/point.hpp"
 #include "nav_msgs/msg/odometry.hpp"
 #include "rclcpp/rclcpp.hpp"
@@ -35,14 +35,14 @@ struct LetterboxInfo
   int pad_y;
 };
 
-class PestDetectorNode : public rclcpp::Node
+class YoloDetectorNode : public rclcpp::Node
 {
 public:
-  explicit PestDetectorNode(const rclcpp::NodeOptions & options);
+  explicit YoloDetectorNode(const rclcpp::NodeOptions & options);
 
 private:
   void loadClasses(const std::string & classes_path);
-  void loadModel(const std::string & model_path, bool use_gpu);
+  void loadModel(const std::string & model_path, bool use_gpu, int intra_op_threads);
 
   LetterboxInfo letterbox(const cv::Mat & src) const;
   std::vector<Detection> runInference(const cv::Mat & frame);
@@ -57,10 +57,12 @@ private:
   std::vector<std::string> class_names_;
   std::unordered_set<std::string> healthy_classes_;
 
+  std::string target_type_{"pest"};
   int input_size_{416};
   float conf_threshold_{0.5f};
   float nms_threshold_{0.45f};
-  double lateral_tree_offset_{1.0};
+  double lateral_offset_{1.0};
+  double target_z_{0.8};
 
   std::mutex odom_mutex_;
   geometry_msgs::msg::Point latest_robot_pos_;
@@ -68,10 +70,10 @@ private:
 
   rclcpp::Subscription<sensor_msgs::msg::Image>::SharedPtr image_sub_;
   rclcpp::Subscription<nav_msgs::msg::Odometry>::SharedPtr odom_sub_;
-  rclcpp::Publisher<agro_interfaces::msg::PestAlert>::SharedPtr alert_pub_;
+  rclcpp::Publisher<agro_interfaces::msg::FieldAlert>::SharedPtr alert_pub_;
   rclcpp::Publisher<sensor_msgs::msg::Image>::SharedPtr debug_pub_;
 };
 
 }  // namespace agro_perception
 
-#endif  // AGRO_PERCEPTION__PEST_DETECTOR_NODE_HPP_
+#endif  // AGRO_PERCEPTION__YOLO_DETECTOR_NODE_HPP_

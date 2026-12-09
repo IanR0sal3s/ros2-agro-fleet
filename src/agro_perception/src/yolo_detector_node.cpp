@@ -1,7 +1,8 @@
-#include "agro_perception/pest_detector_node.hpp"
+#include "agro_perception/yolo_detector_node.hpp"
 
-#include <array>
 #include <algorithm>
+#include <array>
+#include <cmath>
 #include <stdexcept>
 #include <utility>
 
@@ -14,40 +15,45 @@
 namespace agro_perception
 {
 
-PestDetectorNode::PestDetectorNode(const rclcpp::NodeOptions & options)
-: Node("pest_detector_node", options)
+YoloDetectorNode::YoloDetectorNode(const rclcpp::NodeOptions & options)
+: Node("yolo_detector_node", options)
 {
   const auto model_path = this->declare_parameter<std::string>(
-    "model_path", "/ros2_ws/models/plantdoc_yolov8n.onnx");
+    "model_path", "/ros2_ws/models/diseases_yolov8s.onnx");
   const auto classes_path = this->declare_parameter<std::string>(
-    "classes_path", "/ros2_ws/config/classes_plantdoc.yaml");
+    "classes_path", "/ros2_ws/config/classes_diseases.yaml");
+  target_type_ = this->declare_parameter<std::string>("target_type", "pest");
   input_size_ = this->declare_parameter<int>("input_size", 416);
   conf_threshold_ = static_cast<float>(this->declare_parameter<double>("confidence_threshold", 0.5));
   nms_threshold_ = static_cast<float>(this->declare_parameter<double>("nms_threshold", 0.45));
   const bool use_gpu = this->declare_parameter<bool>("use_gpu", false);
-  lateral_tree_offset_ = this->declare_parameter<double>("lateral_tree_offset", 1.0);
+  const int intra_op_threads = this->declare_parameter<int>("intra_op_threads", 2);
+  lateral_offset_ = this->declare_parameter<double>("lateral_offset", 1.0);
+  target_z_ = this->declare_parameter<double>("target_z", 0.8);
 
   loadClasses(classes_path);
-  loadModel(model_path, use_gpu);
+  loadModel(model_path, use_gpu, intra_op_threads);
 
-  alert_pub_ = this->create_publisher<agro_interfaces::msg::PestAlert>("/agro/pest_alert", 10);
-  debug_pub_ = this->create_publisher<sensor_msgs::msg::Image>("/agro/debug_image", 10);
+  // Relative topic names so launch files can cleanly remap multiple instances
+  alert_pub_ = this->create_publisher<agro_interfaces::msg::FieldAlert>("field_alert", 10);
+  debug_pub_ = this->create_publisher<sensor_msgs::msg::Image>("debug_image", 10);
 
   odom_sub_ = this->create_subscription<nav_msgs::msg::Odometry>(
     "/odom", 10,
-    std::bind(&PestDetectorNode::odomCallback, this, std::placeholders::_1));
+    std::bind(&YoloDetectorNode::odomCallback, this, std::placeholders::_1));
 
   image_sub_ = this->create_subscription<sensor_msgs::msg::Image>(
-    "/camera/image_raw", rclcpp::SensorDataQoS(),
-    std::bind(&PestDetectorNode::imageCallback, this, std::placeholders::_1));
+    "image_raw", rclcpp::SensorDataQoS(),
+    std::bind(&YoloDetectorNode::imageCallback, this, std::placeholders::_1));
 
   RCLCPP_INFO(
     this->get_logger(),
-    "PestDetectorNode ready | model=%s | classes=%zu (%zu healthy) | imgsz=%d | conf=%.2f",
-    model_path.c_str(), class_names_.size(), healthy_classes_.size(), input_size_, conf_threshold_);
+    "YoloDetectorNode [%s] ready | type=%s | model=%s | classes=%zu (%zu healthy) | imgsz=%d | conf=%.2f",
+    this->get_name(), target_type_.c_str(), model_path.c_str(),
+    class_names_.size(), healthy_classes_.size(), input_size_, conf_threshold_);
 }
 
-void PestDetectorNode::loadClasses(const std::string & classes_path)
+void YoloDetectorNode::loadClasses(const std::string & classes_path)
 {
   const YAML::Node config = YAML::LoadFile(classes_path);
   if (!config["classes"] || !config["classes"].IsSequence()) {
@@ -67,10 +73,11 @@ void PestDetectorNode::loadClasses(const std::string & classes_path)
   }
 }
 
-void PestDetectorNode::loadModel(const std::string & model_path, bool use_gpu)
+void YoloDetectorNode::loadModel(
+  const std::string & model_path, bool use_gpu, int intra_op_threads)
 {
   Ort::SessionOptions session_options;
-  session_options.SetIntraOpNumThreads(2);
+  session_options.SetIntraOpNumThreads(std::max(1, intra_op_threads));
   session_options.SetGraphOptimizationLevel(GraphOptimizationLevel::ORT_ENABLE_ALL);
 
   if (use_gpu) {
@@ -86,11 +93,11 @@ void PestDetectorNode::loadModel(const std::string & model_path, bool use_gpu)
   output_name_ = ort_session_->GetOutputNameAllocated(0, allocator).get();
 
   RCLCPP_INFO(
-    this->get_logger(), "ONNX Runtime session ready (CPU) | in=%s | out=%s",
-    input_name_.c_str(), output_name_.c_str());
+    this->get_logger(), "ONNX Runtime session ready (CPU, %d threads) | in=%s | out=%s",
+    std::max(1, intra_op_threads), input_name_.c_str(), output_name_.c_str());
 }
 
-LetterboxInfo PestDetectorNode::letterbox(const cv::Mat & src) const
+LetterboxInfo YoloDetectorNode::letterbox(const cv::Mat & src) const
 {
   const float scale = std::min(
     static_cast<float>(input_size_) / static_cast<float>(src.cols),
@@ -115,7 +122,7 @@ LetterboxInfo PestDetectorNode::letterbox(const cv::Mat & src) const
   return {padded, scale, pad_x, pad_y};
 }
 
-std::vector<Detection> PestDetectorNode::runInference(const cv::Mat & frame)
+std::vector<Detection> YoloDetectorNode::runInference(const cv::Mat & frame)
 {
   const LetterboxInfo lb = letterbox(frame);
 
@@ -195,14 +202,14 @@ std::vector<Detection> PestDetectorNode::runInference(const cv::Mat & frame)
   return detections;
 }
 
-void PestDetectorNode::odomCallback(const nav_msgs::msg::Odometry::ConstSharedPtr msg)
+void YoloDetectorNode::odomCallback(const nav_msgs::msg::Odometry::ConstSharedPtr msg)
 {
   std::lock_guard<std::mutex> lock(odom_mutex_);
   latest_robot_pos_ = msg->pose.pose.position;
   has_odom_ = true;
 }
 
-void PestDetectorNode::imageCallback(const sensor_msgs::msg::Image::ConstSharedPtr msg)
+void YoloDetectorNode::imageCallback(const sensor_msgs::msg::Image::ConstSharedPtr msg)
 {
   cv_bridge::CvImageConstPtr cv_ptr;
   try {
@@ -230,10 +237,11 @@ void PestDetectorNode::imageCallback(const sensor_msgs::msg::Image::ConstSharedP
       ? class_names_[det.class_id]
       : ("class_" + std::to_string(det.class_id));
 
-    auto alert = std::make_unique<agro_interfaces::msg::PestAlert>();
+    auto alert = std::make_unique<agro_interfaces::msg::FieldAlert>();
     alert->header.stamp = msg->header.stamp;
     alert->header.frame_id = "map";
-    alert->pest_class = class_name;
+    alert->target_type = target_type_;
+    alert->class_name = class_name;
     alert->confidence = det.confidence;
     alert->bbox = {
       static_cast<float>(det.box.x),
@@ -242,14 +250,17 @@ void PestDetectorNode::imageCallback(const sensor_msgs::msg::Image::ConstSharedP
       static_cast<float>(det.box.height)
     };
     alert->estimated_position.x = robot_pos.x;
-    alert->estimated_position.y = robot_pos.y + lateral_tree_offset_;
-    alert->estimated_position.z = 0.8;
+    alert->estimated_position.y = robot_pos.y + lateral_offset_;
+    alert->estimated_position.z = target_z_;
 
     alert_pub_->publish(std::move(alert));
   }
 
-  if (this->count_subscribers("/agro/debug_image") > 0) {
+  // Publish debug image on-demand (checks actual remapped topic automatically)
+  if (debug_pub_->get_subscription_count() > 0) {
     cv::Mat debug_frame = cv_ptr->image.clone();
+    const cv::Scalar alert_color =
+      (target_type_ == "weed") ? cv::Scalar(0, 140, 255) : cv::Scalar(0, 0, 255);
 
     for (const auto & det : detections) {
       const std::string class_name =
@@ -257,10 +268,11 @@ void PestDetectorNode::imageCallback(const sensor_msgs::msg::Image::ConstSharedP
         ? class_names_[det.class_id]
         : ("class_" + std::to_string(det.class_id));
 
-      const cv::Scalar color = det.is_healthy ? cv::Scalar(0, 200, 0) : cv::Scalar(0, 0, 255);
+      const cv::Scalar color = det.is_healthy ? cv::Scalar(0, 200, 0) : alert_color;
       cv::rectangle(debug_frame, det.box, color, 2);
 
-      const std::string label = class_name + " " + std::to_string(static_cast<int>(det.confidence * 100)) + "%";
+      const std::string label =
+        class_name + " " + std::to_string(static_cast<int>(det.confidence * 100)) + "%";
       const int text_y = std::max(det.box.y - 6, 14);
       cv::putText(
         debug_frame, label, cv::Point(det.box.x, text_y),
@@ -274,4 +286,4 @@ void PestDetectorNode::imageCallback(const sensor_msgs::msg::Image::ConstSharedP
 
 }  // namespace agro_perception
 
-RCLCPP_COMPONENTS_REGISTER_NODE(agro_perception::PestDetectorNode)
+RCLCPP_COMPONENTS_REGISTER_NODE(agro_perception::YoloDetectorNode)
