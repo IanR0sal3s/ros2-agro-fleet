@@ -3,7 +3,7 @@
 <package format="3">
   <name>agro_coordinator</name>
   <version>0.1.0</version>
-  <description>Multi-robot task allocation node for detected orchard pests.</description>
+  <description>Heterogeneous multi-robot task allocator for orchard diseases (sprayers) and ground weeds (weeders).</description>
   <maintainer email="ianmorais60@gmail.com">Ian Rosales</maintainer>
   <license>MIT</license>
 
