@@ -7,14 +7,16 @@ Visualization Manager:
   Class: ""
   Displays:
     - Class: rviz_default_plugins/Grid
+      Alpha: 0.25
+      Cell Size: 1
+      Color: 130; 140; 150
       Enabled: true
       Name: Grid
       Offset:
         X: 24
         Y: 0
-        Z: 0
+        Z: -0.02
       Plane Cell Count: 70
-      Cell Size: 1
     - Class: rviz_default_plugins/RobotModel
       Description Source: Topic
       Description Topic:
@@ -29,7 +31,12 @@ Visualization Manager:
       Show Arrows: false
     - Class: rviz_default_plugins/MarkerArray
       Enabled: true
-      Name: FleetAndOrchardMarkers
+      Name: OrchardEnvironment
+      Topic:
+        Value: /agro/orchard_scene
+    - Class: rviz_default_plugins/MarkerArray
+      Enabled: true
+      Name: FleetAndTasks
       Topic:
         Value: /agro/task_markers
     - Class: rviz_default_plugins/Image
@@ -43,9 +50,9 @@ Visualization Manager:
       Topic:
         Value: /agro/weed_debug_image
   Global Options:
-    Background Color: 48; 48; 48
+    Background Color: 34; 38; 46
     Fixed Frame: map
-    Frame Rate: 30
+    Frame Rate: 25
   Name: root
   Tools:
     - Class: rviz_default_plugins/Interact
