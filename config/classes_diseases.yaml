@@ -1,0 +1,15 @@
+classes:
+  - Beans_Angular_LeafSpot
+  - Beans_Rust
+  - Strawberry_Angular_LeafSpot
+  - Strawberry_Anthracnose_Fruit_Rot
+  - Strawberry_Blossom_Blight
+  - Strawberry_Gray_Mold
+  - Strawberry_Leaf_Spot
+  - Strawberry_Powdery_Mildew_Fruit
+  - Strawberry_Powdery_Mildew_Leaf
+  - Tomato_Blight
+  - Tomato_Leaf_Mold
+  - Tomato_Spider_Mites
+
+healthy_classes: []
