@@ -1,0 +1,131 @@
+<?xml version="1.0"?>
+<robot name="agro_scout_rover">
+  <!-- Materials -->
+  <material name="chassis_white">
+    <color rgba="0.90 0.92 0.94 1.0"/>
+  </material>
+  <material name="wheel_dark">
+    <color rgba="0.16 0.18 0.20 1.0"/>
+  </material>
+  <material name="mast_gray">
+    <color rgba="0.35 0.38 0.42 1.0"/>
+  </material>
+  <material name="canopy_cam_blue">
+    <color rgba="0.15 0.60 0.95 1.0"/>
+  </material>
+  <material name="ground_cam_orange">
+    <color rgba="0.98 0.55 0.12 1.0"/>
+  </material>
+
+  <!-- Main chassis (base_link) -->
+  <link name="base_link">
+    <visual>
+      <origin xyz="0.0 0.0 0.24" rpy="0 0 0"/>
+      <geometry>
+        <box size="0.95 0.62 0.24"/>
+      </geometry>
+      <material name="chassis_white"/>
+    </visual>
+  </link>
+
+  <!-- Sensor mast -->
+  <link name="sensor_mast">
+    <visual>
+      <origin xyz="0.0 0.0 0.20" rpy="0 0 0"/>
+      <geometry>
+        <cylinder radius="0.035" length="0.40"/>
+      </geometry>
+      <material name="mast_gray"/>
+    </visual>
+  </link>
+  <joint name="mast_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="sensor_mast"/>
+    <origin xyz="0.15 0.0 0.36" rpy="0 0 0"/>
+  </joint>
+
+  <!-- Canopy camera (side-facing toward orchard row at y = +1.0 m) -->
+  <link name="canopy_camera_link">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <box size="0.10 0.14 0.10"/>
+      </geometry>
+      <material name="canopy_cam_blue"/>
+    </visual>
+  </link>
+  <joint name="canopy_camera_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="canopy_camera_link"/>
+    <origin xyz="0.15 0.14 0.72" rpy="0 0 1.5708"/>
+  </joint>
+
+  <!-- Ground camera (downward-facing for aisle weed inspection) -->
+  <link name="ground_camera_link">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <box size="0.10 0.12 0.08"/>
+      </geometry>
+      <material name="ground_cam_orange"/>
+    </visual>
+  </link>
+  <joint name="ground_camera_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="ground_camera_link"/>
+    <origin xyz="0.48 0.0 0.24" rpy="0 1.15 0"/>
+  </joint>
+
+  <!-- Four wheels -->
+  <link name="wheel_fl">
+    <visual>
+      <origin xyz="0 0 0" rpy="1.5708 0 0"/>
+      <geometry><cylinder radius="0.14" length="0.09"/></geometry>
+      <material name="wheel_dark"/>
+    </visual>
+  </link>
+  <joint name="wheel_fl_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="wheel_fl"/>
+    <origin xyz="0.32 0.35 0.14" rpy="0 0 0"/>
+  </joint>
+
+  <link name="wheel_fr">
+    <visual>
+      <origin xyz="0 0 0" rpy="1.5708 0 0"/>
+      <geometry><cylinder radius="0.14" length="0.09"/></geometry>
+      <material name="wheel_dark"/>
+    </visual>
+  </link>
+  <joint name="wheel_fr_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="wheel_fr"/>
+    <origin xyz="0.32 -0.35 0.14" rpy="0 0 0"/>
+  </joint>
+
+  <link name="wheel_rl">
+    <visual>
+      <origin xyz="0 0 0" rpy="1.5708 0 0"/>
+      <geometry><cylinder radius="0.14" length="0.09"/></geometry>
+      <material name="wheel_dark"/>
+    </visual>
+  </link>
+  <joint name="wheel_rl_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="wheel_rl"/>
+    <origin xyz="-0.32 0.35 0.14" rpy="0 0 0"/>
+  </joint>
+
+  <link name="wheel_rr">
+    <visual>
+      <origin xyz="0 0 0" rpy="1.5708 0 0"/>
+      <geometry><cylinder radius="0.14" length="0.09"/></geometry>
+      <material name="wheel_dark"/>
+    </visual>
+  </link>
+  <joint name="wheel_rr_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="wheel_rr"/>
+    <origin xyz="-0.32 -0.35 0.14" rpy="0 0 0"/>
+  </joint>
+</robot>
