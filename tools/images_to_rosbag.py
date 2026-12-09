@@ -1,13 +1,21 @@
 #!/usr/bin/env python3
-"""Generate a synthetic ROS 2 rosbag2 from a folder of leaf images.
+"""Generate a synchronized ROS 2 rosbag2 from canopy and optional ground leaf/weed images.
 
-Publishes synchronized /camera/image_raw, /odom, and /tf (map -> base_link)
-messages simulating a robot driving along a row of orchard trees.
+Publishes synchronized:
+  - /camera/canopy/image_raw (sensor_msgs/msg/Image, frame_id: canopy_camera_link)
+  - /camera/ground/image_raw (sensor_msgs/msg/Image, frame_id: ground_camera_link) [optional]
+  - /odom                    (nav_msgs/msg/Odometry, map -> base_link)
+  - /tf                      (tf2_msgs/msg/TFMessage, map -> base_link)
+
+Simulates a scouting rover driving along an orchard row inspecting both tree
+canopies and the ground aisle simultaneously.
 """
 
 import argparse
+import random
 import shutil
 from pathlib import Path
+from typing import List
 
 import cv2
 from builtin_interfaces.msg import Time
@@ -23,16 +31,128 @@ IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".bmp"}
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Convert a folder of leaf images into a ROS 2 rosbag2 with synthetic odometry and TF."
+        description="Convert canopy (+ optional ground) image folders into a synchronized ROS 2 rosbag2."
     )
-    parser.add_argument("--images-dir", type=Path, required=True, help="Directory containing test images.")
-    parser.add_argument("--output", type=Path, default=Path("bags/orchard_demo"), help="Output rosbag2 directory.")
-    parser.add_argument("--max-images", type=int, default=40, help="Maximum number of images to include (default: 40).")
-    parser.add_argument("--fps", type=float, default=1.0, help="Playback frame rate in Hz (default: 1.0).")
-    parser.add_argument("--speed", type=float, default=1.2, help="Simulated robot forward speed in m/s (default: 1.2).")
-    parser.add_argument("--storage-id", type=str, default="mcap", choices=["mcap", "sqlite3"], help="rosbag2 storage backend.")
-    parser.add_argument("--overwrite", action="store_true", help="Overwrite existing output bag directory.")
+    parser.add_argument(
+        "--images-dir",
+        "--canopy-images-dir",
+        dest="canopy_images_dir",
+        type=Path,
+        required=True,
+        help="Directory containing canopy/leaf/fruit disease test images.",
+    )
+    parser.add_argument(
+        "--canopy-clean-dir",
+        type=Path,
+        default=None,
+        help="Optional directory containing healthy canopy leaf images to mix into the bag.",
+    )
+    parser.add_argument(
+        "--canopy-positive-ratio",
+        type=float,
+        default=0.40,
+        help="Fraction of diseased canopy frames when --canopy-clean-dir is provided (default: 0.40).",
+    )
+    parser.add_argument(
+        "--ground-images-dir",
+        type=Path,
+        default=None,
+        help="Optional directory containing ground weed test images.",
+    )
+    parser.add_argument(
+        "--ground-clean-dir",
+        type=Path,
+        default=None,
+        help="Optional directory containing weed-free ground/soil images to mix into the bag.",
+    )
+    parser.add_argument(
+        "--ground-positive-ratio",
+        type=float,
+        default=0.35,
+        help="Fraction of weed ground frames when --ground-clean-dir is provided (default: 0.35).",
+    )
+    parser.add_argument(
+        "--output",
+        type=Path,
+        default=Path("bags/orchard_dual_demo"),
+        help="Output rosbag2 directory (default: bags/orchard_dual_demo).",
+    )
+    parser.add_argument(
+        "--max-images",
+        type=int,
+        default=40,
+        help="Maximum number of synchronized frames to include (default: 40).",
+    )
+    parser.add_argument(
+        "--fps",
+        type=float,
+        default=1.0,
+        help="Playback frame rate in Hz (default: 1.0).",
+    )
+    parser.add_argument(
+        "--speed",
+        type=float,
+        default=1.2,
+        help="Simulated scout rover forward speed in m/s (default: 1.2).",
+    )
+    parser.add_argument(
+        "--shuffle",
+        action="store_true",
+        help="Deterministically shuffle images before slicing to get diverse classes.",
+    )
+    parser.add_argument(
+        "--seed",
+        type=int,
+        default=42,
+        help="Random seed used when --shuffle is enabled (default: 42).",
+    )
+    parser.add_argument(
+        "--storage-id",
+        type=str,
+        default="mcap",
+        choices=["mcap", "sqlite3"],
+        help="rosbag2 storage backend (default: mcap).",
+    )
+    parser.add_argument(
+        "--overwrite",
+        action="store_true",
+        help="Overwrite existing output bag directory.",
+    )
     return parser.parse_args()
+
+
+def list_images(directory: Path, shuffle: bool, seed: int) -> List[Path]:
+    if not directory.is_dir():
+        raise FileNotFoundError(f"Images directory not found: {directory}")
+    paths = sorted(
+        p for p in directory.iterdir() if p.is_file() and p.suffix.lower() in IMAGE_EXTENSIONS
+    )
+    if not paths:
+        raise RuntimeError(f"No images found in {directory}")
+    if shuffle:
+        rng = random.Random(seed)
+        rng.shuffle(paths)
+    return paths
+
+
+def build_mixed_sequence(
+    pos_paths: List[Path],
+    neg_paths: List[Path],
+    target_len: int,
+    pos_ratio: float,
+    seed: int,
+) -> List[Path]:
+    if not neg_paths:
+        return pos_paths[:target_len]
+    ratio = max(0.0, min(1.0, pos_ratio))
+    n_pos = min(len(pos_paths), round(target_len * ratio))
+    n_neg = target_len - n_pos
+    selected = list(pos_paths[:n_pos])
+    for i in range(n_neg):
+        selected.append(neg_paths[i % len(neg_paths)])
+    rng = random.Random(seed)
+    rng.shuffle(selected)
+    return selected
 
 
 def to_ros_time(t_ns: int) -> Time:
@@ -88,15 +208,30 @@ def register_topic(writer: rosbag2_py.SequentialWriter, topic_id: int, name: str
 def main() -> None:
     args = parse_args()
 
-    if not args.images_dir.is_dir():
-        raise FileNotFoundError(f"Images directory not found: {args.images_dir}")
+    canopy_pos = list_images(args.canopy_images_dir, args.shuffle, args.seed)
+    canopy_neg = (
+        list_images(args.canopy_clean_dir, True, args.seed + 11)
+        if args.canopy_clean_dir is not None
+        else []
+    )
+    canopy_paths = build_mixed_sequence(
+        canopy_pos, canopy_neg, args.max_images, args.canopy_positive_ratio, args.seed + 23
+    )
 
-    image_paths = sorted(
-        p for p in args.images_dir.iterdir() if p.is_file() and p.suffix.lower() in IMAGE_EXTENSIONS
-    )[: args.max_images]
-
-    if not image_paths:
-        raise RuntimeError(f"No images found in {args.images_dir}")
+    ground_paths: List[Path] = []
+    if args.ground_images_dir is not None:
+        ground_pos = list_images(args.ground_images_dir, args.shuffle, args.seed + 101)
+        ground_neg = (
+            list_images(args.ground_clean_dir, True, args.seed + 113)
+            if args.ground_clean_dir is not None
+            else []
+        )
+        ground_paths = build_mixed_sequence(
+            ground_pos, ground_neg, len(canopy_paths), args.ground_positive_ratio, args.seed + 127
+        )
+        num_frames = min(len(canopy_paths), len(ground_paths))
+        canopy_paths = canopy_paths[:num_frames]
+        ground_paths = ground_paths[:num_frames]
 
     if args.output.exists():
         if not args.overwrite:
@@ -110,32 +245,56 @@ def main() -> None:
         rosbag2_py.ConverterOptions(input_serialization_format="cdr", output_serialization_format="cdr"),
     )
 
-    register_topic(writer, 0, "/camera/image_raw", "sensor_msgs/msg/Image")
-    register_topic(writer, 1, "/odom", "nav_msgs/msg/Odometry")
-    register_topic(writer, 2, "/tf", "tf2_msgs/msg/TFMessage")
+    topic_id = 0
+    register_topic(writer, topic_id, "/camera/canopy/image_raw", "sensor_msgs/msg/Image")
+    topic_id += 1
+    if ground_paths:
+        register_topic(writer, topic_id, "/camera/ground/image_raw", "sensor_msgs/msg/Image")
+        topic_id += 1
+    register_topic(writer, topic_id, "/odom", "nav_msgs/msg/Odometry")
+    topic_id += 1
+    register_topic(writer, topic_id, "/tf", "tf2_msgs/msg/TFMessage")
 
     dt_ns = int(1_000_000_000 / args.fps)
     step_m = args.speed / args.fps
     start_ns = 1_700_000_000_000_000_000
 
     written = 0
-    for idx, img_path in enumerate(image_paths):
-        bgr = cv2.imread(str(img_path))
-        if bgr is None:
-            print(f"[WARN] Skipping unreadable image: {img_path.name}")
+    for idx, canopy_path in enumerate(canopy_paths):
+        canopy_bgr = cv2.imread(str(canopy_path))
+        if canopy_bgr is None:
+            print(f"[WARN] Skipping unreadable canopy image: {canopy_path.name}")
             continue
+
+        ground_bgr = None
+        if ground_paths:
+            ground_bgr = cv2.imread(str(ground_paths[idx]))
+            if ground_bgr is None:
+                print(f"[WARN] Skipping unreadable ground image: {ground_paths[idx].name}")
+                continue
 
         t_ns = start_ns + idx * dt_ns
         stamp = to_ros_time(t_ns)
         x = idx * step_m
 
-        writer.write("/camera/image_raw", serialize_message(build_image_msg(bgr, stamp, "camera_link")), t_ns)
+        writer.write(
+            "/camera/canopy/image_raw",
+            serialize_message(build_image_msg(canopy_bgr, stamp, "canopy_camera_link")),
+            t_ns,
+        )
+        if ground_bgr is not None:
+            writer.write(
+                "/camera/ground/image_raw",
+                serialize_message(build_image_msg(ground_bgr, stamp, "ground_camera_link")),
+                t_ns,
+            )
         writer.write("/odom", serialize_message(build_odom_msg(x, args.speed, stamp)), t_ns)
         writer.write("/tf", serialize_message(build_tf_msg(x, stamp)), t_ns)
         written += 1
 
     del writer
-    print(f"[DONE] Wrote {written} frames ({written * step_m:.1f} m trajectory) to {args.output}")
+    mode = "dual-camera (canopy + ground)" if ground_paths else "single-camera (canopy)"
+    print(f"[DONE] Wrote {written} frames ({written * step_m:.1f} m trajectory, {mode}) to {args.output}")
 
 
 if __name__ == "__main__":
