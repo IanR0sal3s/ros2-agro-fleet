@@ -1,5 +1,6 @@
 # ros2-agro-fleet — ROS 2 Dual-Perception & Heterogeneous Fleet Coordination
 
+[![ROS 2 Build CI](https://github.com/IanR0sal3s/ros2-agro-fleet/actions/workflows/ci.yml/badge.svg)](https://github.com/IanR0sal3s/ros2-agro-fleet/actions/workflows/ci.yml)
 [![ROS 2 Jazzy](https://img.shields.io/badge/ROS%202-Jazzy-22314E?logo=ros&logoColor=white)](https://docs.ros.org/en/jazzy/)
 [![C++17](https://img.shields.io/badge/C%2B%2B-17-00599C?logo=cplusplus&logoColor=white)](https://isocpp.org/)
 [![Python 3](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)](https://www.python.org/)
@@ -9,14 +10,15 @@
 
 Modular agricultural robotics prototype built with **ROS 2 Jazzy**, combining **C++ Composable Nodes** running dual **YOLOv8s ONNX Runtime** inference (CPU) with **heterogeneous multi-robot task allocation** and real-time **RViz2** visualization — 100% reproducible via **Docker** and **Podman**.
 
-> **Design highlights:**
-> - **ROS 2 Jazzy** (`osrf/ros:jazzy-desktop`) with clean separation across 4 modular packages (`agro_interfaces`, `agro_perception`, `agro_coordinator`, `agro_bringup`).
-> - **C++ Composable Nodes (`rclcpp_components`):** a single reusable `YoloDetectorNode` loaded **twice** inside a multi-threaded `component_container_mt` with `use_intra_process_comms: true` (zero-copy ready) and topic remapping.
-> - **ONNX Runtime (C++ CPU) + OpenCV:** deterministic YOLOv8s inference via `ros-jazzy-onnxruntime-vendor` (no CUDA dependency), paired with OpenCV `cv_bridge`, letterbox preprocessing, NMS, and **on-demand debug rendering** (`get_subscription_count() > 0`).
-> - **Heterogeneous Fleet Coordination:** routes canopy/fruit disease alerts (`"pest"`) to **Sprayers (`S1`, `S2`)** and ground weed alerts (`"weed"`) to **Weeders (`W1`, `W2`)** with per-type spatial deduplication, tree-map association, conflict-free sector partitioning, and FSM task lifecycle.
-> - **Real-Image Replay Testing (`rosbag2` + URDF + RViz2):** validates perception on real field/plant imagery instead of synthetic 3D plastic foliage in Gazebo, keeping CPU footprint lightweight enough for integrated laptops.
-
 ![ros2-agro-fleet Demo](docs/demo.gif)
+
+### Design Highlights
+
+- **ROS 2 Jazzy** (`osrf/ros:jazzy-desktop`) with clean separation across 4 modular packages (`agro_interfaces`, `agro_perception`, `agro_coordinator`, `agro_bringup`).
+- **C++ Composable Nodes (`rclcpp_components`):** a single reusable `YoloDetectorNode` loaded **twice** inside a multi-threaded `component_container_mt` with `use_intra_process_comms: true` (zero-copy ready) and topic remapping.
+- **ONNX Runtime (C++ CPU) + OpenCV:** deterministic YOLOv8s inference via `ros-jazzy-onnxruntime-vendor` (no CUDA dependency), paired with OpenCV `cv_bridge`, letterbox preprocessing, NMS, and **on-demand debug rendering** (`get_subscription_count() > 0`).
+- **Heterogeneous Fleet Coordination:** routes canopy/fruit disease alerts (`"pest"`) to **Sprayers (`S1`, `S2`)** and ground weed alerts (`"weed"`) to **Weeders (`W1`, `W2`)** with per-type spatial deduplication, tree-map association, conflict-free sector partitioning, and FSM task lifecycle.
+- **Real-Image Replay Testing (`rosbag2` + URDF + RViz2):** validates perception on real field/plant imagery instead of synthetic 3D plastic foliage in Gazebo, keeping CPU footprint lightweight enough for integrated laptops.
 
 ---
 
@@ -93,7 +95,8 @@ All models were trained offline with Ultralytics YOLOv8 (`imgsz=416`, exported t
 | **`diseases_yolov8s.onnx`** *(v2 active)* | [Detecting diseases (v6)](https://universe.roboflow.com/artificial-intelligence-82oex/detecting-diseases) | 12 | **90.7%** | **81.5%** | **85.5%** | **71.1%** | Deduplicated & re-split 80/10/10 (**0% train/val/test leakage**); covers bean, strawberry & tomato diseases |
 | **`weeds_yolov8s.onnx`** *(v2 active)* | [Weeds (v3 `augmented_NotTrained`)](https://universe.roboflow.com/augmented-startups/weeds-nxe1w) | 1 | **95.0%** | **95.4%** | **97.3%** | **78.1%** | Downward ground camera perspective (`close_mosaic=15`, 0% prefix leakage) |
 
-> **Data hygiene note:** In **Detecting diseases (v6)**, duplicate source prefixes across Roboflow's original splits were removed via stratified 80/10/10 re-splitting prior to training, and runtime false positives were validated using unseen healthy leaves (from PlantDoc) and weed-free ground frames mixed into the replay bag.
+> [!NOTE]
+> **Data hygiene:** In **Detecting diseases (v6)**, duplicate source prefixes across Roboflow's original splits were removed via stratified 80/10/10 re-splitting prior to training, and runtime false positives were validated using unseen healthy leaves (from PlantDoc) and weed-free ground frames mixed into the replay bag.
 
 ---
 
@@ -134,9 +137,18 @@ podman run -it --rm --name agro_dev \
   localhost/ros2-agro-fleet:jazzy
 ```
 
-### 3. Build the ROS 2 Workspace & Run the Demo
+### 3. Download Pre-trained Models & Demo Rosbag
 
-Place your exported ONNX models in `models/diseases_yolov8s.onnx` and `models/weeds_yolov8s.onnx`, and generate (or provide) a rosbag in `bags/orchard_dual_demo` (see below).
+Download the exported ONNX models and curated dual-camera rosbag from [Release `v2.0.0`](https://github.com/IanR0sal3s/ros2-agro-fleet/releases/tag/v2.0.0):
+
+```bash
+mkdir -p models bags
+curl -L -o models/diseases_yolov8s.onnx https://github.com/IanR0sal3s/ros2-agro-fleet/releases/download/v2.0.0/diseases_yolov8s.onnx
+curl -L -o models/weeds_yolov8s.onnx https://github.com/IanR0sal3s/ros2-agro-fleet/releases/download/v2.0.0/weeds_yolov8s.onnx
+curl -L https://github.com/IanR0sal3s/ros2-agro-fleet/releases/download/v2.0.0/orchard_dual_demo.tar.gz | tar -xz -C bags/
+```
+
+### 4. Build the ROS 2 Workspace & Run the Demo
 
 Inside the container (**Terminal 1** — compile & launch the full pipeline):
 
@@ -152,8 +164,9 @@ In a second shell inside the same container (`docker exec -it agro_dev bash` or 
 ros2 bag play /ros2_ws/bags/orchard_dual_demo --loop
 ```
 
+> [!TIP]
 > **Optional launch arguments:**
-> - Run canopy detector only (e.g., if `weeds_yolov8s.onnx` is not present yet):
+> - Run canopy detector only (e.g., if `weeds_yolov8s.onnx` is not present):
 >   `ros2 launch agro_bringup agro_pipeline.launch.py enable_weed_detector:=false`
 > - Headless mode (no RViz2):
 >   `ros2 launch agro_bringup agro_pipeline.launch.py use_rviz:=false`
