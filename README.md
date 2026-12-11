@@ -16,9 +16,7 @@ Modular agricultural robotics prototype built with **ROS 2 Jazzy**, combining **
 > - **Heterogeneous Fleet Coordination:** routes canopy/fruit disease alerts (`"pest"`) to **Sprayers (`S1`, `S2`)** and ground weed alerts (`"weed"`) to **Weeders (`W1`, `W2`)** with per-type spatial deduplication, tree-map association, conflict-free sector partitioning, and FSM task lifecycle.
 > - **Real-Image Replay Testing (`rosbag2` + URDF + RViz2):** validates perception on real field/plant imagery instead of synthetic 3D plastic foliage in Gazebo, keeping CPU footprint lightweight enough for integrated laptops.
 
-<!-- Uncomment after recording your RViz2 demo GIF/video:
 ![Agro Pest Fleet Demo](docs/demo.gif)
--->
 
 ---
 
@@ -95,7 +93,7 @@ All models were trained offline with Ultralytics YOLOv8 (`imgsz=416`, exported t
 | **`diseases_yolov8s.onnx`** *(v2 active)* | [Detecting diseases (v6)](https://universe.roboflow.com/artificial-intelligence-82oex/detecting-diseases) | 12 | **90.7%** | **81.5%** | **85.5%** | **71.1%** | Deduplicated & re-split 80/10/10 (**0% train/val/test leakage**); covers bean, strawberry & tomato diseases |
 | **`weeds_yolov8s.onnx`** *(v2 active)* | [Weeds (v3 `augmented_NotTrained`)](https://universe.roboflow.com/augmented-startups/weeds-nxe1w) | 1 | **95.0%** | **95.4%** | **97.3%** | **78.1%** | Downward ground camera perspective (`close_mosaic=15`, 0% prefix leakage) |
 
-> **Data hygiene note:** Before selecting **Detecting diseases (v6)**, an earlier PlantDoc-derived candidate dataset was audited and rejected after detecting ~66% train/val/test leakage from pre-augmented flips and a corrupted class label (`'29'`). In **Detecting diseases (v6)**, duplicate source prefixes across Roboflow's original splits were removed via stratified 80/10/10 re-splitting prior to training, and runtime false positives were validated using unseen healthy leaves (from PlantDoc) and weed-free ground frames mixed into the replay bag.
+> **Data hygiene note:** In **Detecting diseases (v6)**, duplicate source prefixes across Roboflow's original splits were removed via stratified 80/10/10 re-splitting prior to training, and runtime false positives were validated using unseen healthy leaves (from PlantDoc) and weed-free ground frames mixed into the replay bag.
 
 ---
 
