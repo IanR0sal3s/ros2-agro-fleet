@@ -3,7 +3,7 @@
 <package format="3">
   <name>agro_bringup</name>
   <version>0.1.0</version>
-  <description>Launch files and RViz2 configuration for agro_pest_fleet.</description>
+  <description>Launch files and RViz2 configuration for ros2-agro-fleet.</description>
   <maintainer email="ianmorais60@gmail.com">Ian Rosales</maintainer>
   <license>MIT</license>
 

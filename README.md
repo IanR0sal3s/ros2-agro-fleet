@@ -1,4 +1,4 @@
-# Agro Pest Fleet — ROS 2 Dual-Perception & Heterogeneous Fleet Coordination
+# ros2-agro-fleet — ROS 2 Dual-Perception & Heterogeneous Fleet Coordination
 
 [![ROS 2 Jazzy](https://img.shields.io/badge/ROS%202-Jazzy-22314E?logo=ros&logoColor=white)](https://docs.ros.org/en/jazzy/)
 [![C++17](https://img.shields.io/badge/C%2B%2B-17-00599C?logo=cplusplus&logoColor=white)](https://isocpp.org/)
@@ -16,7 +16,7 @@ Modular agricultural robotics prototype built with **ROS 2 Jazzy**, combining **
 > - **Heterogeneous Fleet Coordination:** routes canopy/fruit disease alerts (`"pest"`) to **Sprayers (`S1`, `S2`)** and ground weed alerts (`"weed"`) to **Weeders (`W1`, `W2`)** with per-type spatial deduplication, tree-map association, conflict-free sector partitioning, and FSM task lifecycle.
 > - **Real-Image Replay Testing (`rosbag2` + URDF + RViz2):** validates perception on real field/plant imagery instead of synthetic 3D plastic foliage in Gazebo, keeping CPU footprint lightweight enough for integrated laptops.
 
-![Agro Pest Fleet Demo](docs/demo.gif)
+![ros2-agro-fleet Demo](docs/demo.gif)
 
 ---
 
@@ -55,7 +55,7 @@ flowchart TD
 ## Repository Structure
 
 ```text
-agro_pest_fleet/
+ros2-agro-fleet/
 ├── Dockerfile                          # osrf/ros:jazzy-desktop + ONNX Runtime + OpenCV + rosbag2 mcap
 ├── config/
 │   ├── classes_diseases.yaml           # 12 leaf/flower/fruit disease classes
@@ -103,10 +103,10 @@ All models were trained offline with Ultralytics YOLOv8 (`imgsz=416`, exported t
 
 ```bash
 # Docker
-docker build -t agro_pest_fleet:jazzy .
+docker build -t ros2-agro-fleet:jazzy .
 
 # Podman
-podman build -t agro_pest_fleet:jazzy .
+podman build -t ros2-agro-fleet:jazzy .
 ```
 
 ### 2. Start the Container with GUI Support (RViz2)
@@ -122,7 +122,7 @@ docker run -it --rm --name agro_dev \
   -e DISPLAY=$DISPLAY \
   -v /tmp/.X11-unix:/tmp/.X11-unix:rw \
   -v "$(pwd)":/ros2_ws \
-  agro_pest_fleet:jazzy
+  ros2-agro-fleet:jazzy
 
 # Podman (Fedora / SELinux)
 podman run -it --rm --name agro_dev \
@@ -131,7 +131,7 @@ podman run -it --rm --name agro_dev \
   -e DISPLAY=$DISPLAY \
   -v /tmp/.X11-unix:/tmp/.X11-unix:rw \
   -v "$(pwd)":/ros2_ws:Z \
-  localhost/agro_pest_fleet:jazzy
+  localhost/ros2-agro-fleet:jazzy
 ```
 
 ### 3. Build the ROS 2 Workspace & Run the Demo

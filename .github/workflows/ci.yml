@@ -16,11 +16,11 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Build container image
-        run: docker build -t agro_pest_fleet:jazzy .
+        run: docker build -t ros2-agro-fleet:jazzy .
 
       - name: Compile ROS 2 workspace (colcon build)
         run: |
           docker run --rm \
             -v "${{ github.workspace }}:/ros2_ws" \
-            agro_pest_fleet:jazzy \
+            ros2-agro-fleet:jazzy \
             bash -c "source /opt/ros/jazzy/setup.bash && colcon build --symlink-install"
