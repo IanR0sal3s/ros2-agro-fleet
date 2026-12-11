@@ -14,7 +14,7 @@ setup(
     zip_safe=True,
     maintainer="Ian Rosales",
     maintainer_email="ianmorais60@gmail.com",
-    description="Multi-robot task allocation node for detected orchard pests.",
+    description="Heterogeneous multi-robot task allocator for orchard diseases (sprayers) and ground weeds (weeders).",
     license="MIT",
     entry_points={
         "console_scripts": [
