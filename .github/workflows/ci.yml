@@ -1,0 +1,26 @@
+name: ROS 2 Build CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build:
+    name: Build Docker image & colcon workspace
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build container image
+        run: docker build -t agro_pest_fleet:jazzy .
+
+      - name: Compile ROS 2 workspace (colcon build)
+        run: |
+          docker run --rm \
+            -v "${{ github.workspace }}:/ros2_ws" \
+            agro_pest_fleet:jazzy \
+            bash -c "source /opt/ros/jazzy/setup.bash && colcon build --symlink-install"
