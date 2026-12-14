@@ -59,6 +59,7 @@ flowchart TD
 ```text
 ros2-agro-fleet/
 ├── Dockerfile                          # osrf/ros:jazzy-desktop + ONNX Runtime + OpenCV + rosbag2 mcap
+├── docker-compose.yml                  # One-command demo (builds image, compiles workspace, launches RViz2 + bag)
 ├── config/
 │   ├── classes_diseases.yaml           # 12 leaf/flower/fruit disease classes
 │   ├── classes_weeds.yaml              # 1 ground weed class
@@ -100,9 +101,33 @@ All models were trained offline with Ultralytics YOLOv8 (`imgsz=416`, exported t
 
 ---
 
-## Quick Start (Docker & Podman)
+## Quick Start (Docker Compose, Docker & Podman)
 
-### 1. Build the Container Image
+### Option A: One-Command Demo with Docker Compose (Recommended)
+
+1. Download the exported ONNX models and demo rosbag from [Release `v2.0.0`](https://github.com/IanR0sal3s/ros2-agro-fleet/releases/tag/v2.0.0):
+
+```bash
+mkdir -p models bags
+curl -L -o models/diseases_yolov8s.onnx https://github.com/IanR0sal3s/ros2-agro-fleet/releases/download/v2.0.0/diseases_yolov8s.onnx
+curl -L -o models/weeds_yolov8s.onnx https://github.com/IanR0sal3s/ros2-agro-fleet/releases/download/v2.0.0/weeds_yolov8s.onnx
+curl -L https://github.com/IanR0sal3s/ros2-agro-fleet/releases/download/v2.0.0/orchard_dual_demo.tar.gz | tar -xz -C bags/
+```
+
+2. Allow local X11 connections and start the full demo (automatically builds the Docker image, compiles the ROS 2 workspace on first run, opens RViz2, and replays the rosbag):
+
+```bash
+xhost +local:
+docker compose up
+```
+
+Press `Ctrl+C` (or run `docker compose down`) to stop both containers cleanly.
+
+---
+
+### Option B: Manual Docker / Podman Workflow
+
+#### 1. Build the Container Image
 
 ```bash
 # Docker
@@ -112,7 +137,7 @@ docker build -t ros2-agro-fleet:jazzy .
 podman build -t ros2-agro-fleet:jazzy .
 ```
 
-### 2. Start the Container with GUI Support (RViz2)
+#### 2. Start the Container with GUI Support (RViz2)
 
 Allow local X11 connections on the Linux host first (`xhost +local:` must be re-run after a host reboot):
 
@@ -137,7 +162,7 @@ podman run -it --rm --name agro_dev \
   localhost/ros2-agro-fleet:jazzy
 ```
 
-### 3. Download Pre-trained Models & Demo Rosbag
+#### 3. Download Pre-trained Models & Demo Rosbag
 
 Download the exported ONNX models and curated dual-camera rosbag from [Release `v2.0.0`](https://github.com/IanR0sal3s/ros2-agro-fleet/releases/tag/v2.0.0):
 
@@ -148,7 +173,7 @@ curl -L -o models/weeds_yolov8s.onnx https://github.com/IanR0sal3s/ros2-agro-fle
 curl -L https://github.com/IanR0sal3s/ros2-agro-fleet/releases/download/v2.0.0/orchard_dual_demo.tar.gz | tar -xz -C bags/
 ```
 
-### 4. Build the ROS 2 Workspace & Run the Demo
+#### 4. Build the ROS 2 Workspace & Run the Demo
 
 Inside the container (**Terminal 1** — compile & launch the full pipeline):
 
