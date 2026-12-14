@@ -103,7 +103,7 @@ All models were trained offline with Ultralytics YOLOv8 (`imgsz=416`, exported t
 
 ## Quick Start (Docker Compose, Docker & Podman)
 
-### Option A: One-Command Demo with Docker Compose (Recommended)
+### Option A: One-Command Demo with Docker / Podman Compose (Recommended)
 
 1. Download the exported ONNX models and demo rosbag from [Release `v2.0.0`](https://github.com/IanR0sal3s/ros2-agro-fleet/releases/tag/v2.0.0):
 
@@ -114,11 +114,16 @@ curl -L -o models/weeds_yolov8s.onnx https://github.com/IanR0sal3s/ros2-agro-fle
 curl -L https://github.com/IanR0sal3s/ros2-agro-fleet/releases/download/v2.0.0/orchard_dual_demo.tar.gz | tar -xz -C bags/
 ```
 
-2. Allow local X11 connections and start the full demo (automatically builds the Docker image, compiles the ROS 2 workspace on first run, opens RViz2, and replays the rosbag):
+2. Allow local X11 connections and start the full demo (automatically builds the container image, compiles the ROS 2 workspace on first run, opens RViz2, and replays the rosbag):
 
 ```bash
 xhost +local:
+
+# Docker
 docker compose up
+
+# Podman (Fedora / SELinux — requires podman-compose)
+podman compose up
 ```
 
 Press `Ctrl+C` (or run `docker compose down`) to stop both containers cleanly.

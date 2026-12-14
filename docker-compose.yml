@@ -5,6 +5,8 @@ services:
     container_name: agro_pipeline
     network_mode: host
     ipc: host
+    security_opt:
+      - label=disable
     stdin_open: true
     tty: true
     devices:
@@ -28,12 +30,15 @@ services:
         exec ros2 launch agro_bringup agro_pipeline.launch.py
 
   bag_replay:
+    build: .
     image: ros2-agro-fleet:jazzy
     container_name: agro_bag_replay
     depends_on:
       - pipeline
     network_mode: host
     ipc: host
+    security_opt:
+      - label=disable
     volumes:
       - .:/ros2_ws
     command:
