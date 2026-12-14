@@ -1,8 +1,8 @@
 services:
-  pipeline:
+  agro_demo:
     build: .
     image: ros2-agro-fleet:jazzy
-    container_name: agro_pipeline
+    container_name: agro_demo
     network_mode: host
     ipc: host
     security_opt:
@@ -27,33 +27,20 @@ services:
           colcon build
         fi
         source /ros2_ws/install/setup.bash
-        exec ros2 launch agro_bringup agro_pipeline.launch.py
 
-  bag_replay:
-    build: .
-    image: ros2-agro-fleet:jazzy
-    container_name: agro_bag_replay
-    depends_on:
-      - pipeline
-    network_mode: host
-    ipc: host
-    security_opt:
-      - label=disable
-    volumes:
-      - .:/ros2_ws
-    command:
-      - /bin/bash
-      - -c
-      - |
-        set -e
-        if [ ! -d /ros2_ws/bags/orchard_dual_demo ]; then
-          echo "[bag_replay] ERROR: /ros2_ws/bags/orchard_dual_demo not found. Download it from Release v2.0.0."
-          exit 1
+        if [ -d /ros2_ws/bags/orchard_dual_demo ]; then
+          (
+            echo "[bag_replay] Waiting for agro_pipeline nodes to come up..."
+            until ros2 node list 2>/dev/null | grep -q "disease_detector_node"; do
+              sleep 2
+            done
+            echo "[bag_replay] Pipeline ready — starting rosbag replay..."
+            exec ros2 bag play /ros2_ws/bags/orchard_dual_demo --loop
+          ) &
+          BAG_PID=$$!
+          trap 'kill $$BAG_PID 2>/dev/null || true' EXIT INT TERM
+        else
+          echo "[bag_replay] WARNING: /ros2_ws/bags/orchard_dual_demo not found. Launching pipeline only."
         fi
-        source /opt/ros/jazzy/setup.bash
-        echo "[bag_replay] Waiting for agro_pipeline nodes to come up..."
-        until ros2 node list 2>/dev/null | grep -q "disease_detector_node"; do
-          sleep 2
-        done
-        echo "[bag_replay] Pipeline ready — starting rosbag replay..."
-        exec ros2 bag play /ros2_ws/bags/orchard_dual_demo --loop
+
+        ros2 launch agro_bringup agro_pipeline.launch.py
