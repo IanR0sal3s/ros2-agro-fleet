@@ -126,13 +126,14 @@ docker compose up
 podman compose up
 ```
 
-Press `Ctrl+C` (or run `docker compose down`) to stop both containers cleanly.
+Press `Ctrl+C` (or run `docker compose down`) to stop the container cleanly.
 
----
+<details>
+<summary><strong>Option B: Manual Docker / Podman Workflow (without Compose)</strong></summary>
 
-### Option B: Manual Docker / Podman Workflow
+After downloading the models and rosbag from step 1 above:
 
-#### 1. Build the Container Image
+1. **Build the container image:**
 
 ```bash
 # Docker
@@ -142,45 +143,29 @@ docker build -t ros2-agro-fleet:jazzy .
 podman build -t ros2-agro-fleet:jazzy .
 ```
 
-#### 2. Start the Container with GUI Support (RViz2)
-
-Allow local X11 connections on the Linux host first (`xhost +local:` must be re-run after a host reboot):
+2. **Start the container with GUI support (RViz2):**
 
 ```bash
 xhost +local:
 
 # Docker
 docker run -it --rm --name agro_dev \
-  --device /dev/dri \
-  -e DISPLAY=$DISPLAY \
+  --net=host --device /dev/dri \
+  -e DISPLAY=$DISPLAY -e QT_X11_NO_MITSHM=1 \
   -v /tmp/.X11-unix:/tmp/.X11-unix:rw \
   -v "$(pwd)":/ros2_ws \
   ros2-agro-fleet:jazzy
 
 # Podman (Fedora / SELinux)
 podman run -it --rm --name agro_dev \
-  --security-opt label=disable \
-  --device /dev/dri \
-  -e DISPLAY=$DISPLAY \
+  --net=host --security-opt label=disable --device /dev/dri \
+  -e DISPLAY=$DISPLAY -e QT_X11_NO_MITSHM=1 \
   -v /tmp/.X11-unix:/tmp/.X11-unix:rw \
   -v "$(pwd)":/ros2_ws:Z \
   localhost/ros2-agro-fleet:jazzy
 ```
 
-#### 3. Download Pre-trained Models & Demo Rosbag
-
-Download the exported ONNX models and curated dual-camera rosbag from [Release `v2.0.0`](https://github.com/IanR0sal3s/ros2-agro-fleet/releases/tag/v2.0.0):
-
-```bash
-mkdir -p models bags
-curl -L -o models/diseases_yolov8s.onnx https://github.com/IanR0sal3s/ros2-agro-fleet/releases/download/v2.0.0/diseases_yolov8s.onnx
-curl -L -o models/weeds_yolov8s.onnx https://github.com/IanR0sal3s/ros2-agro-fleet/releases/download/v2.0.0/weeds_yolov8s.onnx
-curl -L https://github.com/IanR0sal3s/ros2-agro-fleet/releases/download/v2.0.0/orchard_dual_demo.tar.gz | tar -xz -C bags/
-```
-
-#### 4. Build the ROS 2 Workspace & Run the Demo
-
-Inside the container (**Terminal 1** — compile & launch the full pipeline):
+3. **Build the ROS 2 workspace & launch (Terminal 1, inside the container):**
 
 ```bash
 colcon build
@@ -188,22 +173,21 @@ source install/setup.bash
 ros2 launch agro_bringup agro_pipeline.launch.py
 ```
 
-In a second shell inside the same container (`docker exec -it agro_dev bash` or `podman exec -it agro_dev bash`, **Terminal 2** — replay the dual-camera rosbag):
+4. **Replay the dual-camera rosbag (Terminal 2 — `docker exec -it agro_dev bash` or `podman exec -it agro_dev bash`):**
 
 ```bash
 ros2 bag play /ros2_ws/bags/orchard_dual_demo --loop
 ```
 
+</details>
+
 > [!TIP]
 > **Optional launch arguments:**
-> - Run canopy detector only (e.g., if `weeds_yolov8s.onnx` is not present):
->   `ros2 launch agro_bringup agro_pipeline.launch.py enable_weed_detector:=false`
-> - Headless mode (no RViz2):
->   `ros2 launch agro_bringup agro_pipeline.launch.py use_rviz:=false`
+> - Canopy detector only (if `weeds_yolov8s.onnx` is not present): `ros2 launch agro_bringup agro_pipeline.launch.py enable_weed_detector:=false`
+> - Headless mode (no RViz2): `ros2 launch agro_bringup agro_pipeline.launch.py use_rviz:=false`
 
----
-
-## Generating a Custom Dual-Camera Rosbag
+<details>
+<summary><strong>Generating a Custom Dual-Camera Rosbag</strong></summary>
 
 Use [`tools/images_to_rosbag.py`](tools/images_to_rosbag.py) inside the container to build a synchronized `.mcap` bag mixing positive detections with healthy leaves and clean ground frames:
 
@@ -218,6 +202,8 @@ python3 tools/images_to_rosbag.py \
   --output bags/orchard_dual_demo \
   --max-images 40 --fps 1.0 --speed 1.2 --shuffle --seed 42 --overwrite
 ```
+
+</details>
 
 ---
 
