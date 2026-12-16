@@ -122,7 +122,7 @@ xhost +local:
 # Docker
 docker compose up
 
-# Podman (Fedora / SELinux — requires podman-compose)
+# Podman
 podman compose up
 ```
 
